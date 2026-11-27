@@ -6,8 +6,14 @@
 #include <xkbcommon/xkbcommon.h>
 
 struct wlr_keyboard;
+struct wlr_keyboard_modifiers;
+struct wlr_surface;
 
 namespace umbriel {
+
+  bool isCitrixWindow(wlr_surface* surface);
+  bool isSuperKey(wlr_keyboard* keyboard, uint32_t keycode);
+  wlr_keyboard_modifiers withoutSuperModifier(wlr_keyboard* keyboard);
 
   // Modifier encodings belong to one keymap. Keep names when carrying state
   // to another keymap, preferring semantic virtual names to backing real

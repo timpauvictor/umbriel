@@ -3,6 +3,7 @@
 #include "core/log.h"
 #include "core/tracy.h"
 #include "input/cursor.h"
+#include "input/keyboard_state.h"
 #include "input/seat.h"
 #include "input/toplevel_drag.h"
 #include "layer/layer_surface.h"
@@ -279,6 +280,9 @@ namespace umbriel {
         && (rule.defaultOutput.has_value() || rule.defaultWorkspace.has_value() || rule.defaultScratchpad.has_value());
     if (rule.defaultFloating) {
       m_tiled = !*rule.defaultFloating;
+    } else if (isCitrixWindow(rootSurface())) {
+      // Published Citrix windows get a floating default regardless of their Windows title.
+      m_tiled = false;
     }
     const bool restoreTiled = m_tiled;
     const bool draggedToplevel = m_server->seat()->toplevelDrags().attached(m_toplevel);

@@ -1,9 +1,12 @@
 #include "input/keyboard_state.h"
 
+#include "wlr.h"
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <string_view>
 
 extern "C" {
@@ -11,6 +14,44 @@ extern "C" {
 }
 
 namespace umbriel {
+
+  bool isCitrixWindow(wlr_surface* surface) {
+    if (surface == nullptr) {
+      return false;
+    }
+    wlr_xwayland_surface* xsurface = wlr_xwayland_surface_try_from_wlr_surface(wlr_surface_get_root_surface(surface));
+    if (xsurface == nullptr || xsurface->pid <= 1) {
+      return false;
+    }
+    std::error_code error;
+    const auto executable = std::filesystem::read_symlink("/proc/" + std::to_string(xsurface->pid) + "/exe", error);
+    return !error && (executable.filename() == "wfica" || executable.filename() == ".wfica-wrapped");
+  }
+
+  bool isSuperKey(wlr_keyboard* keyboard, uint32_t keycode) {
+    if (keyboard->xkb_state == nullptr) {
+      return false;
+    }
+    const xkb_keysym_t* symbols = nullptr;
+    const int count = xkb_state_key_get_syms(keyboard->xkb_state, keycode + 8, &symbols);
+    for (int i = 0; i < count; ++i) {
+      if (symbols[i] == XKB_KEY_Super_L || symbols[i] == XKB_KEY_Super_R) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  wlr_keyboard_modifiers withoutSuperModifier(wlr_keyboard* keyboard) {
+    wlr_keyboard_modifiers modifiers = keyboard->modifiers;
+    if (keyboard->keymap != nullptr) {
+      const xkb_mod_mask_t super = xkb_keymap_mod_get_mask(keyboard->keymap, XKB_MOD_NAME_LOGO);
+      modifiers.depressed &= ~super;
+      modifiers.latched &= ~super;
+      modifiers.locked &= ~super;
+    }
+    return modifiers;
+  }
 
   namespace {
     constexpr std::array<std::string_view, 8> kRealModifiers{"Shift", "Lock", "Control", "Mod1",

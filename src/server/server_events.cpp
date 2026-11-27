@@ -9,6 +9,7 @@
 #include "input/global_shortcuts_controller.h"
 #include "input/input_capture.h"
 #include "input/keyboard.h"
+#include "input/keyboard_state.h"
 #include "input/keyboard_leds.h"
 #include "input/seat.h"
 #include "input/system_keymap.h"
@@ -3681,7 +3682,8 @@ namespace umbriel {
         break;
       }
     }
-    if (consumed == nullptr || consumed->empty()) {
+    const bool citrix = isCitrixWindow(surface);
+    if (!citrix && (consumed == nullptr || consumed->empty())) {
       enter(surface, keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
       if (leavesXwayland) {
         m_xwayland->scheduleFocusClear();
@@ -3691,11 +3693,13 @@ namespace umbriel {
     std::array<uint32_t, WLR_KEYBOARD_KEYS_CAP> forwarded{};
     size_t count = 0;
     for (size_t i = 0; i < keyboard->num_keycodes; ++i) {
-      if (!consumed->contains(keyboard->keycodes[i])) {
-        forwarded[count++] = keyboard->keycodes[i];
+      const uint32_t keycode = keyboard->keycodes[i];
+      if ((consumed == nullptr || !consumed->contains(keycode)) && (!citrix || !isSuperKey(keyboard, keycode))) {
+        forwarded[count++] = keycode;
       }
     }
-    enter(surface, forwarded.data(), count, &keyboard->modifiers);
+    const auto modifiers = citrix ? withoutSuperModifier(keyboard) : keyboard->modifiers;
+    enter(surface, forwarded.data(), count, &modifiers);
     if (leavesXwayland) {
       m_xwayland->scheduleFocusClear();
     }

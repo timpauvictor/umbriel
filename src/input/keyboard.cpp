@@ -286,7 +286,9 @@ namespace umbriel {
           wlr_input_method_keyboard_grab_v2_set_keyboard(grab, m_keyboard);
           wlr_input_method_keyboard_grab_v2_send_modifiers(grab, &m_keyboard->modifiers);
         } else {
-          wlr_seat_keyboard_notify_modifiers(seat, &m_keyboard->modifiers);
+          auto modifiers = isCitrixWindow(seat->keyboard_state.focused_surface)
+              ? withoutSuperModifier(m_keyboard) : m_keyboard->modifiers;
+          wlr_seat_keyboard_notify_modifiers(seat, &modifiers);
         }
         m_server->seat()->notifyPointerModifiers();
       }
@@ -304,7 +306,9 @@ namespace umbriel {
       wlr_input_method_keyboard_grab_v2_send_modifiers(grab, &m_keyboard->modifiers);
     } else {
       wlr_seat_set_keyboard(seat, m_keyboard);
-      wlr_seat_keyboard_notify_modifiers(seat, &m_keyboard->modifiers);
+      auto modifiers = isCitrixWindow(seat->keyboard_state.focused_surface)
+          ? withoutSuperModifier(m_keyboard) : m_keyboard->modifiers;
+      wlr_seat_keyboard_notify_modifiers(seat, &modifiers);
     }
     // A grabbed keyboard may differ from the seat keyboard. Only forward
     // masks belonging to the keymap already sent to pointer clients.
@@ -559,6 +563,14 @@ namespace umbriel {
       handled = shortcutConsumed || m_consumedKeycodes.contains(event->keycode);
     }
 
+    // Preserve the real modifier for compositor shortcuts, but never send its key to Citrix.
+    if (!handled && isSuperKey(m_keyboard, event->keycode)
+        && isCitrixWindow(seat->keyboard_state.focused_surface)) {
+      if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+        m_consumedKeycodes.insert(event->keycode);
+      }
+      handled = true;
+    }
     if (!handled) {
       wlr_input_method_keyboard_grab_v2* grab = activeInputMethodGrab();
       if (grab != nullptr) {
